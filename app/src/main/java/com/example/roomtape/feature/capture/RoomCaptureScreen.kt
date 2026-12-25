@@ -129,6 +129,8 @@ fun RoomCaptureScreen(
     var snapEnabled by remember(settings.snapEnabledDefault) { mutableStateOf(settings.snapEnabledDefault) }
     var showCalSheet by remember { mutableStateOf(false) }
     var calibrationTrials by remember { mutableStateOf(listOf<Double>()) }
+    var calibrationReferenceId by remember { mutableStateOf("card") }
+    var calibrationCustomLength by remember { mutableStateOf("") }
     var ceilingInput by remember { mutableStateOf(UnitMath.formatLength(defaultCeilingM, units.lengthUnit, units.inchFraction))
     var showContinueDoorPicker by remember { mutableStateOf(false) }
 
@@ -520,11 +522,18 @@ fun RoomCaptureScreen(
         CalibrationSheet(
             unitPrefs = units,
             lastMeasuredDistanceM = state.roomDraft?.walls?.maxOfOrNull { it.length.metres },
-            onApplyCorrection = { f, lbl -> state = CaptureReducer.reduce(state, CaptureAction.ApplyDraftCalibration(f, lbl)) },
+            onApplyCorrection = { f, lbl ->
+                state = CaptureReducer.reduce(state, CaptureAction.ApplyDraftCalibration(f, lbl))
+                calibrationTrials = emptyList()
+            },
             onDismiss = { showCalSheet = false },
             onSkipSession = { showCalSheet = false },
             recordedTrials = calibrationTrials,
-            onTrialsChange = { calibrationTrials = it }
+            onTrialsChange = { calibrationTrials = it },
+            selectedReferenceId = calibrationReferenceId,
+            onReferenceIdChange = { calibrationReferenceId = it },
+            customLengthInput = calibrationCustomLength,
+            onCustomLengthInputChange = { calibrationCustomLength = it }
         )
     }
 
