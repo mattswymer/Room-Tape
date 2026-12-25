@@ -1,0 +1,6 @@
+{
+  "name": "RoomTape",
+  "description": "Precision ARCore measuring and editable multi-level floor plan app with crosshair and tap modes, calibration checks, doorway joining, and per-floor PDF/PNG/JPEG/WebP export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

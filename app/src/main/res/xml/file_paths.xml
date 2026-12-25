@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="cache_reports" path="reports/" />
+    <cache-path name="cache_exports" path="exports/" />
+    <cache-path name="cache_screenshots" path="screenshots/" />
+    <cache-path name="cache_backups" path="backups/" />
+    <cache-path name="cache_debug" path="debug/" />
+    <files-path name="files_photos" path="photos/" />
+    <external-cache-path name="ext_cache" path="." />
+</paths>
