@@ -233,7 +233,7 @@ fun ArCameraHost(
                         }
                     }
                 }
-            }
+            )
         } else {
             // Debug-only FakeArEngine visual floor plane grid (never used in release)
             Canvas(modifier = Modifier.fillMaxSize()) {
