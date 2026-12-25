@@ -33,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,6 +125,27 @@ fun ArCameraHost(
     overlayContent: @Composable (hasCameraPermission: Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var glSurfaceView by remember(engine) { mutableStateOf<GLSurfaceView?>(null) }
+
+    // Keep the camera surface lifecycle paired with the host lifecycle. ARCore sessions
+    // can become stale if the GL thread keeps rendering while the Activity is paused.
+    DisposableEffect(lifecycleOwner, engine) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> glSurfaceView?.onResume()
+                Lifecycle.Event.ON_PAUSE -> glSurfaceView?.onPause()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            glSurfaceView?.onPause()
+            glSurfaceView = null
+        }
+    }
+
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -207,10 +227,13 @@ fun ArCameraHost(
                         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
                         setRenderer(engine)
                         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                        glSurfaceView = this
+                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            onResume()
+                        }
                     }
                 }
-            )
-            LaunchedEffect(Unit) { engine.resume() }
+            }
         } else {
             // Debug-only FakeArEngine visual floor plane grid (never used in release)
             Canvas(modifier = Modifier.fillMaxSize()) {
