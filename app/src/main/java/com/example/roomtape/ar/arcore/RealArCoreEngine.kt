@@ -99,6 +99,7 @@ class RealArCoreEngine(
 ) : ArEngine, GLSurfaceView.Renderer {
 
     override val isSimulated: Boolean = false
+    private val arCoreVersion = ArCoreAvailabilityHelper.getInstalledVersion(activity) ?: "not-installed"
 
     private val _tracking = MutableStateFlow(TrackingStatus.INITIALIZING)
     override val tracking: StateFlow<TrackingStatus> = _tracking.asStateFlow()
@@ -109,7 +110,7 @@ class RealArCoreEngine(
     private val _telemetry = MutableStateFlow(
         ArTelemetry(
             tracking = TrackingStatus.INITIALIZING,
-            arCoreVersion = ArCoreAvailabilityHelper.getInstalledVersion(activity) ?: "not-installed",
+            arCoreVersion = arCoreVersion,
             isSimulated = false
         )
     )
@@ -134,6 +135,8 @@ class RealArCoreEngine(
     private var fpsFrameCount = 0
     private var fpsWindowStartMs = System.currentTimeMillis()
     private var currentFps = 0
+    private var lastPlaneCountUpdateMs = 0L
+    private var cachedTrackedPlaneCount = 0
 
     private class PendingCapture(
         val normX: Float,
@@ -293,7 +296,14 @@ class RealArCoreEngine(
             }
 
             // Update tracking status
-            val planes = s.getAllTrackables(Plane::class.java).count { it.trackingState == TrackingState.TRACKING }
+            // Plane enumeration allocates and can be expensive; tracking status only
+            // needs a fresh count a few times per second, not on every render frame.
+            if (now - lastPlaneCountUpdateMs >= 250L) {
+                cachedTrackedPlaneCount = s.getAllTrackables(Plane::class.java)
+                    .count { it.trackingState == TrackingState.TRACKING }
+                lastPlaneCountUpdateMs = now
+            }
+            val planes = cachedTrackedPlaneCount
             val newStatus = when (frame.camera.trackingState) {
                 TrackingState.TRACKING -> if (planes > 0) TrackingStatus.GOOD else TrackingStatus.FAIR
                 TrackingState.PAUSED -> when (frame.camera.trackingFailureReason) {
@@ -320,7 +330,7 @@ class RealArCoreEngine(
                     hitSource = sample?.source,
                     sampleSpreadM = sample?.spreadMetres ?: 0.0,
                     fps = currentFps,
-                    arCoreVersion = ArCoreAvailabilityHelper.getInstalledVersion(activity) ?: "unknown",
+                    arCoreVersion = arCoreVersion,
                     isSimulated = false
                 )
             }
