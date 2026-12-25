@@ -261,11 +261,16 @@ fun CalibrationSheet(
     onSkipSession: () -> Unit,
     recordedTrials: List<Double>,
     onTrialsChange: (List<Double>) -> Unit,
+    selectedReferenceId: String,
+    onReferenceIdChange: (String) -> Unit,
+    customLengthInput: String,
+    onCustomLengthInputChange: (String) -> Unit,
     isSessionStartPrompt: Boolean = false
 ) {
-    var selectedRef by remember { mutableStateOf<CalibrationReference>(RoomTapeGeometry.STANDARD_CALIBRATION_REFS[0]) }
-    var customInput by remember { mutableStateOf("") }
-    var useCustom by remember { mutableStateOf(false) }
+    val selectedRef = RoomTapeGeometry.STANDARD_CALIBRATION_REFS.firstOrNull { it.id == selectedReferenceId }
+        ?: RoomTapeGeometry.STANDARD_CALIBRATION_REFS.first()
+    val customInput = customLengthInput
+    val useCustom = customInput.isNotBlank()
     val trials = recordedTrials
     var outcome by remember { mutableStateOf<CalibrationOutcome?>(null) }
 
@@ -342,8 +347,8 @@ fun CalibrationSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            useCustom = false
-                            selectedRef = ref
+                            onReferenceIdChange(ref.id)
+                            onCustomLengthInputChange("")
                             onTrialsChange(emptyList())
                             outcome = null
                         },
@@ -373,8 +378,7 @@ fun CalibrationSheet(
             OutlinedTextField(
                 value = customInput,
                 onValueChange = {
-                    customInput = it
-                    useCustom = it.isNotBlank()
+                    onCustomLengthInputChange(it)
                     onTrialsChange(emptyList())
                     outcome = null
                 },
