@@ -128,7 +128,8 @@ fun RoomCaptureScreen(
     var inputMode by remember(settings.defaultArInputMode) { mutableStateOf(settings.defaultArInputMode) }
     var snapEnabled by remember(settings.snapEnabledDefault) { mutableStateOf(settings.snapEnabledDefault) }
     var showCalSheet by remember { mutableStateOf(false) }
-    var ceilingInput by remember { mutableStateOf(UnitMath.formatLength(defaultCeilingM, units.lengthUnit, units.inchFraction)) }
+    var calibrationTrials by remember { mutableStateOf(listOf<Double>()) }
+    var ceilingInput by remember { mutableStateOf(UnitMath.formatLength(defaultCeilingM, units.lengthUnit, units.inchFraction))
     var showContinueDoorPicker by remember { mutableStateOf(false) }
 
     val tracking by (engine?.tracking?.collectAsState() ?: remember { mutableStateOf(TrackingStatus.UNAVAILABLE) })
@@ -521,7 +522,9 @@ fun RoomCaptureScreen(
             lastMeasuredDistanceM = state.roomDraft?.walls?.maxOfOrNull { it.length.metres },
             onApplyCorrection = { f, lbl -> state = CaptureReducer.reduce(state, CaptureAction.ApplyDraftCalibration(f, lbl)) },
             onDismiss = { showCalSheet = false },
-            onSkipSession = { showCalSheet = false }
+            onSkipSession = { showCalSheet = false },
+            recordedTrials = calibrationTrials,
+            onTrialsChange = { calibrationTrials = it }
         )
     }
 
