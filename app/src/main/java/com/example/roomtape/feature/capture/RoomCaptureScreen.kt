@@ -131,7 +131,7 @@ fun RoomCaptureScreen(
     var calibrationTrials by remember { mutableStateOf(listOf<Double>()) }
     var calibrationReferenceId by remember { mutableStateOf("card") }
     var calibrationCustomLength by remember { mutableStateOf("") }
-    var ceilingInput by remember { mutableStateOf(UnitMath.formatLength(defaultCeilingM, units.lengthUnit, units.inchFraction))
+    var ceilingInput by remember { mutableStateOf(UnitMath.formatLength(defaultCeilingM, units.lengthUnit, units.inchFraction)) }
     var showContinueDoorPicker by remember { mutableStateOf(false) }
 
     val tracking by (engine?.tracking?.collectAsState() ?: remember { mutableStateOf(TrackingStatus.UNAVAILABLE) })
