@@ -158,6 +158,7 @@ fun QuickMeasureScreen(
     }
     var calibrationFactor by remember { mutableStateOf<Double?>(null) }
     var calibrationLabel by remember { mutableStateOf<String?>(null) }
+    var calibrationTrials by remember { mutableStateOf(listOf<Double>()) }
 
     var points by remember { mutableStateOf(listOf<CapturedPoint>()) }
     var showResultSheet by remember { mutableStateOf(false) }
@@ -817,7 +818,9 @@ fun QuickMeasureScreen(
                 calibrationLabel = label
             },
             onDismiss = { showCalibrationSheet = false },
-            onSkipSession = { showCalibrationSheet = false }
+            onSkipSession = { showCalibrationSheet = false },
+            recordedTrials = calibrationTrials,
+            onTrialsChange = { calibrationTrials = it }
         )
     }
 
