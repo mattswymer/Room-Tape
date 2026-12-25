@@ -318,6 +318,8 @@ fun CalibrationSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
+                    val calibrationOutlineColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    val calibrationAccentColor = MaterialTheme.colorScheme.primary
                     Canvas(modifier = Modifier.fillMaxWidth().height(68.dp)) {
                         val cardW = size.width * 0.62f
                         val cardH = cardW / 1.586f
