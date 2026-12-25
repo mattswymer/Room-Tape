@@ -158,6 +158,9 @@ fun QuickMeasureScreen(
     }
     var calibrationFactor by remember { mutableStateOf<Double?>(null) }
     var calibrationLabel by remember { mutableStateOf<String?>(null) }
+    var calibrationTrials by remember { mutableStateOf(listOf<Double>()) }
+    var calibrationReferenceId by remember { mutableStateOf("card") }
+    var calibrationCustomLength by remember { mutableStateOf("") }
 
     var points by remember { mutableStateOf(listOf<CapturedPoint>()) }
     var showResultSheet by remember { mutableStateOf(false) }
@@ -224,10 +227,13 @@ fun QuickMeasureScreen(
     }
 
     val areaMetrics = remember(points, shapeClosed, mode, scaleFactor) {
-        if (mode == MeasureMode.AREA && points.size >= 3) {
+        // An area is a closed polygon. Don't show a final area/perimeter readout until
+        // the user explicitly closes the shape; otherwise the preview's area and open
+        // perimeter would describe different geometries.
+        if (mode == MeasureMode.AREA && points.size >= 3 && shapeClosed) {
             val p3 = points.map { it.worldPos }
             val a = RoomTapeGeometry.polygonArea3D(p3) * scaleFactor * scaleFactor
-            val perim = RoomTapeGeometry.polygonPerimeter3D(p3, closed = shapeClosed) * scaleFactor
+            val perim = RoomTapeGeometry.polygonPerimeter3D(p3, closed = true) * scaleFactor
             a to perim
         } else null
     }
@@ -815,9 +821,16 @@ fun QuickMeasureScreen(
             onApplyCorrection = { factor, label ->
                 calibrationFactor = factor
                 calibrationLabel = label
+                calibrationTrials = emptyList()
             },
             onDismiss = { showCalibrationSheet = false },
-            onSkipSession = { showCalibrationSheet = false }
+            onSkipSession = { showCalibrationSheet = false },
+            recordedTrials = calibrationTrials,
+            onTrialsChange = { calibrationTrials = it },
+            selectedReferenceId = calibrationReferenceId,
+            onReferenceIdChange = { calibrationReferenceId = it },
+            customLengthInput = calibrationCustomLength,
+            onCustomLengthInputChange = { calibrationCustomLength = it }
         )
     }
 

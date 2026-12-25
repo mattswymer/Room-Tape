@@ -259,12 +259,19 @@ fun CalibrationSheet(
     onApplyCorrection: (factor: Double, label: String) -> Unit,
     onDismiss: () -> Unit,
     onSkipSession: () -> Unit,
+    recordedTrials: List<Double>,
+    onTrialsChange: (List<Double>) -> Unit,
+    selectedReferenceId: String,
+    onReferenceIdChange: (String) -> Unit,
+    customLengthInput: String,
+    onCustomLengthInputChange: (String) -> Unit,
     isSessionStartPrompt: Boolean = false
 ) {
-    var selectedRef by remember { mutableStateOf<CalibrationReference>(RoomTapeGeometry.STANDARD_CALIBRATION_REFS[0]) }
-    var customInput by remember { mutableStateOf("") }
-    var useCustom by remember { mutableStateOf(false) }
-    var trials by remember { mutableStateOf(listOf<Double>()) }
+    val selectedRef = RoomTapeGeometry.STANDARD_CALIBRATION_REFS.firstOrNull { it.id == selectedReferenceId }
+        ?: RoomTapeGeometry.STANDARD_CALIBRATION_REFS.first()
+    val customInput = customLengthInput
+    val useCustom = customInput.isNotBlank()
+    val trials = recordedTrials
     var outcome by remember { mutableStateOf<CalibrationOutcome?>(null) }
 
     val activeTrueLengthM = if (useCustom) {
@@ -297,15 +304,54 @@ fun CalibrationSheet(
 
             HorizontalDivider()
 
+            Surface(
+                modifier = Modifier.fillMaxWidth().testTag("calibration_instructions"),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("How to calibrate", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        "1. Choose the exact reference below (card or paper).\n" +
+                            "2. Measure its LONG edge in Distance mode: lock one end, then the other. Aim corner-to-corner along the edge.\n" +
+                            "3. Return here and tap Use reading. For a 3-trial check, close this sheet, repeat the measurement from scratch, then record the next reading. Your trials are retained.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    val calibrationOutlineColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    val calibrationAccentColor = MaterialTheme.colorScheme.primary
+                    Canvas(modifier = Modifier.fillMaxWidth().height(68.dp)) {
+                        val cardW = size.width * 0.62f
+                        val cardH = cardW / 1.586f
+                        val left = (size.width - cardW) / 2f
+                        val top = (size.height - cardH) / 2f
+                        val right = left + cardW
+                        val bottom = top + cardH
+                        drawRoundRect(
+                            color = calibrationOutlineColor,
+                            topLeft = Offset(left, top),
+                            size = androidx.compose.ui.geometry.Size(cardW, cardH),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                        val lineY = bottom - 8.dp.toPx()
+                        drawLine(calibrationAccentColor, Offset(left + 8.dp.toPx(), lineY), Offset(right - 8.dp.toPx(), lineY), 2.dp.toPx())
+                        drawCircle(calibrationAccentColor, 5.dp.toPx(), Offset(left + 8.dp.toPx(), lineY))
+                        drawCircle(calibrationAccentColor, 5.dp.toPx(), Offset(right - 8.dp.toPx(), lineY))
+                    }
+                    Text("A  ← measure the long edge →  B", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
+
             RoomTapeGeometry.STANDARD_CALIBRATION_REFS.forEach { ref ->
                 val isSelected = !useCustom && selectedRef.id == ref.id
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            useCustom = false
-                            selectedRef = ref
-                            trials = emptyList()
+                            onReferenceIdChange(ref.id)
+                            onCustomLengthInputChange("")
+                            onTrialsChange(emptyList())
                             outcome = null
                         },
                     shape = RoundedCornerShape(12.dp),
@@ -334,8 +380,8 @@ fun CalibrationSheet(
             OutlinedTextField(
                 value = customInput,
                 onValueChange = {
-                    customInput = it
-                    useCustom = it.isNotBlank()
+                    onCustomLengthInputChange(it)
+                    onTrialsChange(emptyList())
                     outcome = null
                 },
                 label = { Text("Custom length (e.g. 1.5 m, 60 in, 4' 6\")") },
@@ -355,7 +401,7 @@ fun CalibrationSheet(
                         val m = lastMeasuredDistanceM ?: return@Button
                         val tLen = activeTrueLengthM ?: return@Button
                         val updated = trials + m
-                        trials = updated
+                        onTrialsChange(updated)
                         val needed = if (tLen < RoomTapeGeometry.MIN_CORRECTION_LENGTH_M) 1 else 3
                         if (updated.size >= needed) {
                             outcome = RoomTapeGeometry.evaluateCalibration(activeLabel, tLen, updated)
@@ -370,7 +416,7 @@ fun CalibrationSheet(
                     Text("Use reading ($readingStr)")
                 }
                 if (trials.isNotEmpty()) {
-                    OutlinedButton(onClick = { trials = emptyList(); outcome = null }) {
+                    OutlinedButton(onClick = { onTrialsChange(emptyList()); outcome = null }) {
                         Text("Reset")
                     }
                 }

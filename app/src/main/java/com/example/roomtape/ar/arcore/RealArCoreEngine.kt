@@ -99,6 +99,7 @@ class RealArCoreEngine(
 ) : ArEngine, GLSurfaceView.Renderer {
 
     override val isSimulated: Boolean = false
+    private val arCoreVersion = ArCoreAvailabilityHelper.getInstalledVersion(activity) ?: "not-installed"
 
     private val _tracking = MutableStateFlow(TrackingStatus.INITIALIZING)
     override val tracking: StateFlow<TrackingStatus> = _tracking.asStateFlow()
@@ -109,7 +110,7 @@ class RealArCoreEngine(
     private val _telemetry = MutableStateFlow(
         ArTelemetry(
             tracking = TrackingStatus.INITIALIZING,
-            arCoreVersion = ArCoreAvailabilityHelper.getInstalledVersion(activity) ?: "not-installed",
+            arCoreVersion = arCoreVersion,
             isSimulated = false
         )
     )
@@ -134,6 +135,8 @@ class RealArCoreEngine(
     private var fpsFrameCount = 0
     private var fpsWindowStartMs = System.currentTimeMillis()
     private var currentFps = 0
+    private var lastPlaneCountUpdateMs = 0L
+    private var cachedTrackedPlaneCount = 0
 
     private class PendingCapture(
         val normX: Float,
@@ -293,7 +296,14 @@ class RealArCoreEngine(
             }
 
             // Update tracking status
-            val planes = s.getAllTrackables(Plane::class.java).count { it.trackingState == TrackingState.TRACKING }
+            // Plane enumeration allocates and can be expensive; tracking status only
+            // needs a fresh count a few times per second, not on every render frame.
+            if (now - lastPlaneCountUpdateMs >= 250L) {
+                cachedTrackedPlaneCount = s.getAllTrackables(Plane::class.java)
+                    .count { it.trackingState == TrackingState.TRACKING }
+                lastPlaneCountUpdateMs = now
+            }
+            val planes = cachedTrackedPlaneCount
             val newStatus = when (frame.camera.trackingState) {
                 TrackingState.TRACKING -> if (planes > 0) TrackingStatus.GOOD else TrackingStatus.FAIR
                 TrackingState.PAUSED -> when (frame.camera.trackingFailureReason) {
@@ -320,7 +330,7 @@ class RealArCoreEngine(
                     hitSource = sample?.source,
                     sampleSpreadM = sample?.spreadMetres ?: 0.0,
                     fps = currentFps,
-                    arCoreVersion = ArCoreAvailabilityHelper.getInstalledVersion(activity) ?: "unknown",
+                    arCoreVersion = arCoreVersion,
                     isSimulated = false
                 )
             }
@@ -456,6 +466,7 @@ private class CameraBackgroundRenderer {
         floatArrayOf(-1f, -1f, -1f, 1f, 1f, -1f, 1f, 1f)
     )
     private val quadTexCoordsTransformed: FloatBuffer = createFloatBuffer(FloatArray(8))
+    private var texCoordsInitialized = false
 
     fun createOnGlThread(): Int {
         val textures = IntArray(1)
@@ -495,13 +506,27 @@ private class CameraBackgroundRenderer {
         GLES20.glAttachShader(program, vs)
         GLES20.glAttachShader(program, fs)
         GLES20.glLinkProgram(program)
+        val linkStatus = IntArray(1)
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] == 0) {
+            DiagnosticsLogger.log("GL", "Camera background shader link failed: ${GLES20.glGetProgramInfoLog(program)}")
+            GLES20.glDeleteProgram(program)
+            program = -1
+            return textureId
+        }
         positionAttrib = GLES20.glGetAttribLocation(program, "a_Position")
         texCoordAttrib = GLES20.glGetAttribLocation(program, "a_TexCoord")
+        if (positionAttrib < 0 || texCoordAttrib < 0) {
+            DiagnosticsLogger.log("GL", "Camera background shader attributes unavailable (position=$positionAttrib, texCoord=$texCoordAttrib)")
+            GLES20.glDeleteProgram(program)
+            program = -1
+        }
         return textureId
     }
 
     fun draw(frame: Frame) {
-        if (frame.hasDisplayGeometryChanged() || quadTexCoordsTransformed.get(0) == 0f) {
+        if (program < 0 || positionAttrib < 0 || texCoordAttrib < 0) return
+        if (frame.hasDisplayGeometryChanged() || !texCoordsInitialized) {
             val ndc = createFloatBuffer(floatArrayOf(-1f, -1f, -1f, 1f, 1f, -1f, 1f, 1f))
             frame.transformCoordinates2d(
                 com.google.ar.core.Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES,
@@ -509,6 +534,7 @@ private class CameraBackgroundRenderer {
                 com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED,
                 quadTexCoordsTransformed
             )
+            texCoordsInitialized = true
         }
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glDepthMask(false)
@@ -533,6 +559,11 @@ private class CameraBackgroundRenderer {
         val shader = GLES20.glCreateShader(type)
         GLES20.glShaderSource(shader, code)
         GLES20.glCompileShader(shader)
+        val compileStatus = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compileStatus, 0)
+        if (compileStatus[0] == 0) {
+            DiagnosticsLogger.log("GL", "Camera background shader compile failed: ${GLES20.glGetShaderInfoLog(shader)}")
+        }
         return shader
     }
 
