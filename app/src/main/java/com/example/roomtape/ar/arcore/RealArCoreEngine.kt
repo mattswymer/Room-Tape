@@ -456,6 +456,7 @@ private class CameraBackgroundRenderer {
         floatArrayOf(-1f, -1f, -1f, 1f, 1f, -1f, 1f, 1f)
     )
     private val quadTexCoordsTransformed: FloatBuffer = createFloatBuffer(FloatArray(8))
+    private var texCoordsInitialized = false
 
     fun createOnGlThread(): Int {
         val textures = IntArray(1)
@@ -495,13 +496,27 @@ private class CameraBackgroundRenderer {
         GLES20.glAttachShader(program, vs)
         GLES20.glAttachShader(program, fs)
         GLES20.glLinkProgram(program)
+        val linkStatus = IntArray(1)
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] == 0) {
+            DiagnosticsLogger.log("GL", "Camera background shader link failed: ${GLES20.glGetProgramInfoLog(program)}")
+            GLES20.glDeleteProgram(program)
+            program = -1
+            return textureId
+        }
         positionAttrib = GLES20.glGetAttribLocation(program, "a_Position")
         texCoordAttrib = GLES20.glGetAttribLocation(program, "a_TexCoord")
+        if (positionAttrib < 0 || texCoordAttrib < 0) {
+            DiagnosticsLogger.log("GL", "Camera background shader attributes unavailable (position=$positionAttrib, texCoord=$texCoordAttrib)")
+            GLES20.glDeleteProgram(program)
+            program = -1
+        }
         return textureId
     }
 
     fun draw(frame: Frame) {
-        if (frame.hasDisplayGeometryChanged() || quadTexCoordsTransformed.get(0) == 0f) {
+        if (program < 0 || positionAttrib < 0 || texCoordAttrib < 0) return
+        if (frame.hasDisplayGeometryChanged() || !texCoordsInitialized) {
             val ndc = createFloatBuffer(floatArrayOf(-1f, -1f, -1f, 1f, 1f, -1f, 1f, 1f))
             frame.transformCoordinates2d(
                 com.google.ar.core.Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES,
@@ -509,6 +524,7 @@ private class CameraBackgroundRenderer {
                 com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED,
                 quadTexCoordsTransformed
             )
+            texCoordsInitialized = true
         }
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glDepthMask(false)
@@ -533,6 +549,11 @@ private class CameraBackgroundRenderer {
         val shader = GLES20.glCreateShader(type)
         GLES20.glShaderSource(shader, code)
         GLES20.glCompileShader(shader)
+        val compileStatus = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compileStatus, 0)
+        if (compileStatus[0] == 0) {
+            DiagnosticsLogger.log("GL", "Camera background shader compile failed: ${GLES20.glGetShaderInfoLog(shader)}")
+        }
         return shader
     }
 
