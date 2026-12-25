@@ -73,22 +73,22 @@ object RoomTapeGeometry {
             id = "card",
             label = "Bank / ID Card",
             lengthM = 0.0856,
-            allowsCorrection = false,
-            description = "85.6 mm — quick accuracy check only"
+            allowsCorrection = true,
+            description = "85.6 mm — convenient, but endpoint slip has a larger effect"
         ),
         CalibrationReference(
             id = "us_letter",
             label = "US Letter Paper",
             lengthM = 0.2794,
-            allowsCorrection = false,
-            description = "11 in / 279.4 mm — quick accuracy check only"
+            allowsCorrection = true,
+            description = "11 in / 279.4 mm — use a steady, clearly visible edge"
         ),
         CalibrationReference(
             id = "a4",
             label = "A4 Paper",
             lengthM = 0.297,
-            allowsCorrection = false,
-            description = "297 mm — quick accuracy check only"
+            allowsCorrection = true,
+            description = "297 mm — use a steady, clearly visible edge"
         ),
         CalibrationReference(
             id = "tape_1m",
@@ -106,7 +106,8 @@ object RoomTapeGeometry {
         )
     )
 
-    const val MIN_CORRECTION_LENGTH_M = 1.0
+    // Small references are convenient; long references remain more reliable.
+    const val MIN_CORRECTION_LENGTH_M = 0.08
     const val MAX_TRIAL_SPREAD_RATIO = 0.01 // 1%
     const val MAX_CORRECTION_DELTA_RATIO = 0.05 // 5%
     const val SQUARE_UP_TOLERANCE_DEG = 7.0
@@ -152,6 +153,30 @@ object RoomTapeGeometry {
     }
 
     fun polygonArea(points: List<Vec2>): Double = abs(signedArea(points))
+
+    /** Area of a planar polygon represented by 3D points; preserves tilted surface area. */
+    fun polygonArea3D(points: List<Vec3>): Double {
+        if (points.size < 3) return 0.0
+        var nx = 0.0
+        var ny = 0.0
+        var nz = 0.0
+        for (i in points.indices) {
+            val a = points[i]
+            val b = points[(i + 1) % points.size]
+            nx += a.y * b.z - a.z * b.y
+            ny += a.z * b.x - a.x * b.z
+            nz += a.x * b.y - a.y * b.x
+        }
+        return 0.5 * sqrt(nx * nx + ny * ny + nz * nz)
+    }
+
+    fun polygonPerimeter3D(points: List<Vec3>, closed: Boolean = true): Double {
+        if (points.size < 2) return 0.0
+        val count = if (closed) points.size else points.size - 1
+        var total = 0.0
+        for (i in 0 until count) total += distance3D(points[i], points[(i + 1) % points.size])
+        return total
+    }
 
     fun polygonPerimeter(points: List<Vec2>, closed: Boolean = true): Double {
         if (points.size < 2) return 0.0
@@ -247,8 +272,8 @@ object RoomTapeGeometry {
 
     /**
      * Two-tier everyday-item calibration:
-     * - References < 1.0 m return CheckOnly (never apply scaling correction!).
-     * - References >= 1.0 m check 1% trial spread and 5% max correction delta.
+     * - Small known references may apply a cautious correction, but endpoint slip can dominate.
+     * - Check 1% trial spread and 5% max correction delta for every reference.
      */
     fun evaluateCalibration(
         referenceLabel: String,
@@ -265,14 +290,14 @@ object RoomTapeGeometry {
         val errPct = ((med - trueLengthM) / trueLengthM) * 100.0
         val directionWord = if (errPct >= 0) "long" else "short"
 
-        // Small everyday items (< 1m): check accuracy only, never scale room
+        // Below this threshold the known span is too short to be a meaningful scale reference.
         if (trueLengthM < MIN_CORRECTION_LENGTH_M) {
             return CalibrationOutcome.CheckOnly(
                 referenceLabel = referenceLabel,
                 measuredMedianM = med,
                 trueLengthM = trueLengthM,
                 errorPercent = errPct,
-                message = "Reading ${"%.1f".format(abs(errPct))}% $directionWord on $referenceLabel. Because small items amplify tap slip, use a 1 m+ reference to apply a correction."
+                message = "Reading ${"%.1f".format(abs(errPct))}% $directionWord on $referenceLabel. Use a longer known reference for a scale correction."
             )
         }
 

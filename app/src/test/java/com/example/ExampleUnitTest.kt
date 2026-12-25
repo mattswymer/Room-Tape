@@ -72,6 +72,19 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun polygonArea3D_preservesAreaOfTiltedSurface() {
+        // A 2 m by 3 m parallelogram tilted 45°: true area = 2*sqrt(2)*3.
+        val tilted = listOf(
+            Vec3(0.0, 0.0, 0.0),
+            Vec3(2.0, 2.0, 0.0),
+            Vec3(2.0, 2.0, 3.0),
+            Vec3(0.0, 0.0, 3.0)
+        )
+        assertEquals(2.0 * kotlin.math.sqrt(2.0) * 3.0, RoomTapeGeometry.polygonArea3D(tilted), 1e-4)
+        assertEquals(2.0 * (2.0 * kotlin.math.sqrt(2.0) + 3.0), RoomTapeGeometry.polygonPerimeter3D(tilted), 1e-4)
+    }
+
+    @Test
     fun heightFromRay_verticalPlaneIntersection() {
         val base = Vec3(0.0, 0.0, -2.0)
         val cam = Vec3(0.0, 1.5, 0.0)
@@ -99,10 +112,12 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun calibration_twoTierEverydayCardCheckVsLongRefCorrection() {
-        // Bank card (< 1 m): MUST return CheckOnly, never apply correction factor
-        val cardOutcome = RoomTapeGeometry.evaluateCalibration("Bank / ID Card", 0.0856, listOf(0.089))
-        assertTrue(cardOutcome is CalibrationOutcome.CheckOnly)
+    fun calibrationShortReferenceCanApplyCautiousCorrection() {
+        // Card correction is possible only with stable repeat trials and a correction within 5%.
+        val cardOutcome = RoomTapeGeometry.evaluateCalibration("Bank / ID Card", 0.0856, listOf(0.0888, 0.0890, 0.0892))
+        assertTrue(cardOutcome is CalibrationOutcome.CorrectionReady)
+        val cardReady = cardOutcome as CalibrationOutcome.CorrectionReady
+        assertEquals(0.0856 / 0.0890, cardReady.factor, 1e-3)
 
         // 2 m tape measure, tight 3 trials, 2% short -> CorrectionReady (~1.0204)
         val tapeOutcome = RoomTapeGeometry.evaluateCalibration("Tape Measure (2 m)", 2.0, listOf(1.958, 1.960, 1.962))

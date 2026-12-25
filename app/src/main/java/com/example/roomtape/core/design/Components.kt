@@ -248,8 +248,8 @@ fun RoomPlanThumbnail(
 
 /**
  * Reusable everyday-item calibration sheet:
- * - Bank card, US Letter, A4 (< 1 m): quick accuracy check ONLY (no scaling applied).
- * - Tape measure 1m, 2m, or custom >= 1m: 3-trial median scaling correction.
+ * - Bank card, US Letter, A4: may apply a cautious correction after repeatability checks; longer references are more reliable.
+ * - Tape measure or custom known length: 3-trial median scaling correction.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -288,7 +288,7 @@ fun CalibrationSheet(
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "Small items check accuracy; 1 m+ references can apply a correction.",
+                        text = "Short references can correct scale, but endpoint slip matters more. Longer references are preferred.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -322,7 +322,7 @@ fun CalibrationSheet(
                             Text(ref.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
-                            text = if (ref.allowsCorrection) "Corrects" else "Check only",
+                            text = if (ref.allowsCorrection) "Cautious correction" else "Check only",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (ref.allowsCorrection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )

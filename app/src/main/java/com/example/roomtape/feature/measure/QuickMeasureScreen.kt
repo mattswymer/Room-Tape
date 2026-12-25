@@ -225,9 +225,9 @@ fun QuickMeasureScreen(
 
     val areaMetrics = remember(points, shapeClosed, mode, scaleFactor) {
         if (mode == MeasureMode.AREA && points.size >= 3) {
-            val p2 = points.map { RoomTapeGeometry.toPlan2D(it.worldPos) }
-            val a = RoomTapeGeometry.polygonArea(p2) * scaleFactor * scaleFactor
-            val perim = RoomTapeGeometry.polygonPerimeter(p2, closed = shapeClosed) * scaleFactor
+            val p3 = points.map { it.worldPos }
+            val a = RoomTapeGeometry.polygonArea3D(p3) * scaleFactor * scaleFactor
+            val perim = RoomTapeGeometry.polygonPerimeter3D(p3, closed = shapeClosed) * scaleFactor
             a to perim
         } else null
     }
