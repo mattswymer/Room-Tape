@@ -328,16 +328,16 @@ fun CalibrationSheet(
                         val right = left + cardW
                         val bottom = top + cardH
                         drawRoundRect(
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = calibrationOutlineColor,
                             topLeft = Offset(left, top),
                             size = androidx.compose.ui.geometry.Size(cardW, cardH),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
                             style = Stroke(width = 2.dp.toPx())
                         )
                         val lineY = bottom - 8.dp.toPx()
-                        drawLine(MaterialTheme.colorScheme.primary, Offset(left + 8.dp.toPx(), lineY), Offset(right - 8.dp.toPx(), lineY), 2.dp.toPx())
-                        drawCircle(MaterialTheme.colorScheme.primary, 5.dp.toPx(), Offset(left + 8.dp.toPx(), lineY))
-                        drawCircle(MaterialTheme.colorScheme.primary, 5.dp.toPx(), Offset(right - 8.dp.toPx(), lineY))
+                        drawLine(calibrationAccentColor, Offset(left + 8.dp.toPx(), lineY), Offset(right - 8.dp.toPx(), lineY), 2.dp.toPx())
+                        drawCircle(calibrationAccentColor, 5.dp.toPx(), Offset(left + 8.dp.toPx(), lineY))
+                        drawCircle(calibrationAccentColor, 5.dp.toPx(), Offset(right - 8.dp.toPx(), lineY))
                     }
                     Text("A  ← measure the long edge →  B", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
